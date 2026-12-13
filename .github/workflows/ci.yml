@@ -1,0 +1,43 @@
+name: Lint, Build & Security
+run-name: Lint, Build & Security
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      CHROMEDRIVER_SKIP_DOWNLOAD: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        id: install
+        run: npm ci
+      - name: Lint
+        id: lint
+        run: npm run lint
+      - name: Build
+        id: build
+        run: npm run build   # includes the tsc type check
+      - name: Security audit
+        id: security
+        run: npm run test:security   # fails on critical vulnerabilities only
+      - name: Display CI output in GitHub summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          INSTALL_OUTCOME: ${{ steps.install.outcome }}
+          LINT_OUTCOME: ${{ steps.lint.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          SECURITY_OUTCOME: ${{ steps.security.outcome }}
+        run: node .github/scripts/ci-summary.mjs

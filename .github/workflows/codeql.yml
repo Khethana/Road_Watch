@@ -1,0 +1,42 @@
+name: CodeQL Security Scan
+run-name: CodeQL Security Scan
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * 1"
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Initialize CodeQL
+        id: init
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+      - name: Perform CodeQL Analysis
+        id: analyze
+        uses: github/codeql-action/analyze@v4
+      - name: Display CodeQL output in GitHub summary
+        if: always()
+        run: |
+          {
+            echo "## CodeQL Analysis Summary"
+            echo ""
+            echo "- **Trigger:** \`${{ github.event_name }}\` on \`${{ github.ref_name }}\`"
+            echo "- **Language:** \`javascript-typescript\`"
+            echo "- **Overall Result:** \`${{ job.status }}\`"
+            echo ""
+            echo "| Step | Outcome |"
+            echo "| --- | --- |"
+            echo "| Initialize CodeQL | \`${{ steps.init.outcome }}\` |"
+            echo "| Perform CodeQL Analysis | \`${{ steps.analyze.outcome }}\` |"
+            echo ""
+            echo "> Detailed findings are published under **Security -> Code scanning**."
+          } >> "$GITHUB_STEP_SUMMARY"

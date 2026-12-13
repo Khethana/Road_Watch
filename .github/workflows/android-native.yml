@@ -1,0 +1,65 @@
+name: Android Debug APK Build
+run-name: Android Debug APK Build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["android-native/**"]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.4"
+      - name: Restore google-services.json
+        id: secrets
+        env:
+          GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_B64 }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_B64" ]; then
+            echo "GOOGLE_SERVICES_B64 secret is not set" >&2
+            exit 1
+          fi
+          echo "$GOOGLE_SERVICES_B64" | base64 -d > android-native/app/google-services.json
+      - name: Build Debug APK
+        id: build
+        run: gradle -p android-native assembleDebug
+      - name: Display Android build output in GitHub summary
+        if: always()
+        run: |
+          {
+            echo "## Android (Native) APK Summary"
+            echo ""
+            echo "- **Trigger:** \`${{ github.event_name }}\` on \`${{ github.ref_name }}\`"
+            echo "- **Toolchain:** Java 17 (Temurin) / Gradle 8.4"
+            echo "- **Overall Result:** \`${{ job.status }}\`"
+            echo ""
+            echo "| Step | Outcome |"
+            echo "| --- | --- |"
+            echo "| Restore \`google-services.json\` | \`${{ steps.secrets.outcome }}\` |"
+            echo "| Gradle \`assembleDebug\` | \`${{ steps.build.outcome }}\` |"
+            echo ""
+            APK_FILES=$(ls -lh android-native/app/build/outputs/apk/debug/*.apk 2>/dev/null || true)
+            if [ -n "$APK_FILES" ]; then
+              echo "**Generated APK:**"
+              echo '```'
+              echo "$APK_FILES"
+              echo '```'
+              echo ""
+              echo "> Downloadable from the **roadwatch-debug-apk** artifact."
+            else
+              echo "> No debug APK was generated."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: roadwatch-debug-apk
+          path: android-native/app/build/outputs/apk/debug/*.apk

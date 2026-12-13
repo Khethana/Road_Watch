@@ -1,0 +1,82 @@
+name: E2E, Load & QA Tests
+run-name: E2E, Load & QA Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      CHROMEDRIVER_SKIP_DOWNLOAD: "true"
+      VITE_APP_NAME: "Road Watch"
+      VITE_API_BASE_URL: "http://localhost:3001/api"
+      VITE_MAP_DEFAULT_LAT: "19.0760"
+      VITE_MAP_DEFAULT_LNG: "72.8777"
+      VITE_MAP_DEFAULT_ZOOM: "12"
+      VITE_MAP_TILE_URL: ${{ secrets.VITE_MAP_TILE_URL || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png' }}
+      VITE_MAP_TILE_URL_LIGHT: ${{ secrets.VITE_MAP_TILE_URL_LIGHT || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png' }}
+      VITE_ENABLE_MOCK_API: "false"
+      VITE_MOCK_API_DELAY_MIN: "300"
+      VITE_MOCK_API_DELAY_MAX: "800"
+      VITE_TOAST_DURATION: "4000"
+      VITE_DEFAULT_PAGE_SIZE: "10"
+      VITE_AUTH_STORAGE_KEY: "roadwatch_auth"
+      VITE_THEME_STORAGE_KEY: "roadwatch_theme"
+      VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+      VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+      VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+      VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+      VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+      VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Clear old committed reports
+        run: rm -rf tests/reports && mkdir -p tests/reports
+      - name: Start dev server
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > vite.log 2>&1 &
+          timeout 60 bash -c 'until curl -sf http://localhost:5173 >/dev/null; do sleep 2; done'
+      - name: Selenium tests
+        run: |
+          if [ -z "$VITE_FIREBASE_API_KEY" ]; then
+            echo "::warning::Skipping Selenium E2E tests because VITE_FIREBASE_API_KEY secret is not configured."
+            echo "SELENIUM_SKIPPED=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          xvfb-run -a npm run test:selenium
+      - uses: grafana/setup-k6-action@v1
+        if: ${{ !cancelled() }}
+      - name: Load test
+        if: ${{ !cancelled() }}
+        run: npm run test:load
+      - name: Security audit
+        if: ${{ !cancelled() }}
+        run: npm run test:security
+      - name: Build HTML report
+        if: ${{ !cancelled() }}
+        run: npm run test:report
+      - name: Display test output in GitHub summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: node .github/scripts/e2e-summary.mjs
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: test-reports
+          path: |
+            tests/reports
+            vite.log
