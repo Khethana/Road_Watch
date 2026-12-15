@@ -59,15 +59,6 @@ dist-ssr/
 *.sln
 *.sw?
 
-# Android / Capacitor
-android/.gradle/
-android/build/
-android/app/build/
-android/local.properties
-
-# Capacitor generated plugin builds
-android/capacitor-cordova-android-plugins/build/
-
 # Firebase
 .firebase/
 

@@ -1,9 +1,16 @@
+export interface StatusHistoryEntry {
+  status: 'pending' | 'in_progress' | 'awaiting_approval' | 'resolved' | 'verified' | 'reopened';
+  changedAt: string;
+  changedBy: string;
+  note?: string;
+}
+
 export interface Report {
   id: string
   title: string
   description: string
   severity: 'critical' | 'moderate' | 'low'
-  status: 'pending' | 'in_progress' | 'resolved'
+  status: 'pending' | 'in_progress' | 'awaiting_approval' | 'resolved'
   state: string
   city: string
   area: string
@@ -17,6 +24,26 @@ export interface Report {
   ward: string
   createdAt: string
   updatedAt: string
+  inProgressAt?: string
+  awaitingApprovalAt?: string
+  resolvedAt?: string
+  resolvedBy?: string
+  resolutionNote?: string
+  resolutionImage?: string
+  assignedTo?: string
+  verifiedByReporter?: boolean
+  verifiedAt?: string
+  reopenReason?: string
+  statusHistory?: StatusHistoryEntry[]
+}
+
+export interface ReportStatusUpdatePayload {
+  id: string
+  status: Report['status']
+  note?: string
+  assignedTo?: string
+  resolutionImage?: File | null
+  updatedBy?: string
 }
 
 export interface SpendingRecord {

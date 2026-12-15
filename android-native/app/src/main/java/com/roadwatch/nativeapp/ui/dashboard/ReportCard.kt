@@ -36,7 +36,8 @@ fun ReportCard(
     report: Report,
     onUpvote: () -> Unit,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isOwnReport: Boolean = false
 ) {
     Surface(
         modifier = modifier
@@ -118,10 +119,32 @@ fun ReportCard(
                     val statusColor = when (report.status.lowercase()) {
                         "pending" -> RoadWatchTheme.colors.danger
                         "in_progress" -> RoadWatchTheme.colors.warning
+                        "awaiting_approval" -> RoadWatchTheme.colors.info
                         "resolved" -> RoadWatchTheme.colors.success
                         else -> RoadWatchTheme.colors.danger
                     }
-                    SeverityBadge(text = report.status, color = statusColor)
+                    SeverityBadge(text = report.status.replace("_", " "), color = statusColor)
+
+                    if (report.verifiedByReporter) {
+                        SeverityBadge(text = "Verified", color = RoadWatchTheme.colors.success)
+                    }
+                }
+
+                if (!report.resolutionImage.isNullOrBlank()) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(10.dp),
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color.Black.copy(alpha = 0.7f)
+                    ) {
+                        Text(
+                            text = "Repair Proof",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
 
@@ -214,6 +237,21 @@ fun ReportCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (isOwnReport) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = RoadWatchTheme.colors.primary.copy(alpha = 0.12f)
+                        ) {
+                            Text(
+                                text = "You",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = RoadWatchTheme.colors.primary,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
 
                 // Right

@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { MapPin, AlertTriangle, CheckCircle, Clock } from 'lucide-react';
+import { MapPin, AlertTriangle, CheckCircle, Clock, UserCheck, ShieldCheck } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { fetchReportsThunk } from '../store/slices/reportSlice';
-import { openModal } from '../store/slices/uiSlice';
+import { fetchReportsThunk, verifyResolutionThunk, reopenReportThunk } from '../store/slices/reportSlice';
+import { openModal, closeModal } from '../store/slices/uiSlice';
 import { pageVariants, cardVariants } from '../utils/animations';
 
 import StatsWidget from '../components/ui/StatsWidget';
@@ -12,10 +13,8 @@ import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
 import ReportCard from '../components/ReportCard';
 import MapView from '../components/map/MapView';
-import Modal from '../components/ui/Modal';
-import Badge from '../components/ui/Badge';
+import ReportDetailModal from '../components/ReportDetailModal';
 import Button from '../components/ui/Button';
-import { formatDate } from '../utils/formatters';
 import { Report } from '../types';
 
 export const Dashboard = () => {
@@ -23,43 +22,99 @@ export const Dashboard = () => {
   const { reports, isLoading, error } = useAppSelector(state => state.reports);
   const filters = useAppSelector(state => state.filters);
   const { activeModal, modalData } = useAppSelector(state => state.ui);
+  const { user } = useAppSelector(state => state.auth);
+
+  const [scopeFilter, setScopeFilter] = useState<'all' | 'mine'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | Report['status']>('all');
 
   useEffect(() => {
-    dispatch(fetchReportsThunk({ filters }));
+    dispatch(fetchReportsThunk({ filters, limit: 500 }));
   }, [dispatch, filters]);
 
-  // Derived stats
+  const userId = user?.id;
+
+  const myReportsCount = useMemo(() => {
+    if (!userId) return 0;
+    return reports.filter(r => r.reporterId === userId).length;
+  }, [reports, userId]);
+
+  const awaitingVerificationCount = useMemo(() => {
+    if (!userId) return 0;
+    return reports.filter(
+      r =>
+        r.reporterId === userId &&
+        (r.status === 'awaiting_approval' || (r.status === 'resolved' && !r.verifiedByReporter))
+    ).length;
+  }, [reports, userId]);
+
+  const visibleReports = useMemo(() => {
+    return reports.filter(r => {
+      if (scopeFilter === 'mine' && r.reporterId !== userId) return false;
+      if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+      return true;
+    });
+  }, [reports, scopeFilter, statusFilter, userId]);
+
+  // Derived stats for current scope
   const stats = useMemo(() => {
-    if (!reports.length) return null;
-    const critical = reports.filter(r => r.severity === 'critical').length;
-    const resolved = reports.filter(r => r.status === 'resolved').length;
-    const pending = reports.filter(r => r.status === 'pending').length;
-    
+    const base = scopeFilter === 'mine'
+      ? reports.filter(r => r.reporterId === userId)
+      : reports;
+    if (!base.length) return null;
+    const critical = base.filter(r => r.severity === 'critical').length;
+    const resolved = base.filter(r => r.status === 'resolved').length;
+    const pending = base.filter(r => r.status === 'pending').length;
+
     return {
-      total: reports.length,
+      total: base.length,
       critical,
       resolved,
       pending
     };
-  }, [reports]);
+  }, [reports, scopeFilter, userId]);
 
   const handleReportClick = (report: Report) => {
     dispatch(openModal({ name: 'reportDetails', data: report }));
   };
 
   const handleModalClose = () => {
-    dispatch(openModal({ name: '' }));
+    dispatch(closeModal());
+  };
+
+  const handleVerifyResolution = async (id: string) => {
+    try {
+      await dispatch(
+        verifyResolutionThunk({ id, verifiedBy: user?.name || 'Reporter' })
+      ).unwrap();
+      toast.success('Repair approved! Report is now marked Resolved.');
+    } catch (err) {
+      toast.error(typeof err === 'string' ? err : 'Could not approve repair');
+    }
+  };
+
+  const handleReopenReport = async (id: string, reason: string) => {
+    try {
+      await dispatch(
+        reopenReportThunk({ id, reason, reopenedBy: user?.name || 'Reporter' })
+      ).unwrap();
+      toast.success('Fix rejected. Report returned to Pending.');
+    } catch (err) {
+      toast.error(typeof err === 'string' ? err : 'Could not reopen report');
+    }
   };
 
   if (error) {
     return (
       <div className="h-full flex items-center justify-center">
-        <ErrorState onRetry={() => dispatch(fetchReportsThunk({ filters }))} />
+        <ErrorState onRetry={() => dispatch(fetchReportsThunk({ filters, limit: 500 }))} />
       </div>
     );
   }
 
-  const selectedReport = modalData as Report | null;
+  const modalReport = modalData as Report | null;
+  const selectedReport = modalReport
+    ? reports.find(r => r.id === modalReport.id) || modalReport
+    : null;
 
   return (
     <motion.div
@@ -69,12 +124,69 @@ export const Dashboard = () => {
       exit="exit"
       className="space-y-6"
     >
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-text-primary">Dashboard</h1>
           <p className="text-text-secondary">Overview of city road conditions</p>
         </div>
+
+        {/* All Reports / My Reports Scope Switch */}
+        <div className="inline-flex rounded-xl bg-surface border border-border p-1">
+          <button
+            type="button"
+            onClick={() => setScopeFilter('all')}
+            className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              scopeFilter === 'all'
+                ? 'bg-primary text-white shadow-sm'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            All Reports ({reports.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setScopeFilter('mine')}
+            className={`px-3.5 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
+              scopeFilter === 'mine'
+                ? 'bg-primary text-white shadow-sm'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            <UserCheck size={15} />
+            My Reports ({myReportsCount})
+          </button>
+        </div>
       </div>
+
+      {/* Verification Callout Banner for Citizen */}
+      {awaitingVerificationCount > 0 && (
+        <div className="bg-info/10 border border-info/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-info/15 text-info shrink-0">
+              <ShieldCheck size={20} />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-text-primary">
+                {awaitingVerificationCount} of your reported issue{awaitingVerificationCount > 1 ? 's' : ''} awaiting your approval
+              </p>
+              <p className="text-xs text-text-secondary">
+                Review the repair proof and approve to mark it Resolved, or reject to return it to Pending.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setScopeFilter('mine');
+              setStatusFilter('awaiting_approval');
+            }}
+          >
+            Review & Approve
+          </Button>
+        </div>
+      )}
 
       {/* Stats Row */}
       {isLoading && !reports.length ? (
@@ -82,7 +194,7 @@ export const Dashboard = () => {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatsWidget 
-            title="Total Reports" 
+            title={scopeFilter === 'mine' ? 'My Total Reports' : 'Total Reports'} 
             value={stats?.total || 0} 
             icon={MapPin} 
             iconColor="text-primary"
@@ -112,6 +224,32 @@ export const Dashboard = () => {
         </div>
       )}
 
+      {/* Quick Status Filters */}
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            { key: 'all', label: 'All Statuses' },
+            { key: 'pending', label: 'Pending' },
+            { key: 'in_progress', label: 'In Progress' },
+            { key: 'awaiting_approval', label: 'Awaiting Approval' },
+            { key: 'resolved', label: 'Resolved' },
+          ] as const
+        ).map((pill) => (
+          <button
+            key={pill.key}
+            type="button"
+            onClick={() => setStatusFilter(pill.key)}
+            className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+              statusFilter === pill.key
+                ? 'bg-primary/15 text-primary border-primary/40'
+                : 'bg-surface text-text-secondary border-border hover:bg-elevated hover:text-text-primary'
+            }`}
+          >
+            {pill.label}
+          </button>
+        ))}
+      </div>
+
       {/* Main Content Area */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Map View */}
@@ -119,14 +257,14 @@ export const Dashboard = () => {
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-text-primary">Live Map</h2>
             <div className="text-sm text-text-muted" aria-live="polite">
-              Showing {reports.length} reports
+              Showing {visibleReports.length} reports
             </div>
           </div>
           {isLoading && !reports.length ? (
             <SkeletonLoader variant="chart" />
           ) : (
             <MapView 
-              reports={reports} 
+              reports={visibleReports} 
               height="500px" 
               onMarkerClick={handleReportClick} 
             />
@@ -136,21 +274,27 @@ export const Dashboard = () => {
         {/* Recent Reports List */}
         <div className="space-y-4 flex flex-col h-[544px]"> {/* matching map height + header */}
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-text-primary">Recent Reports</h2>
+            <h2 className="text-lg font-semibold text-text-primary">
+              {scopeFilter === 'mine' ? 'My Reports' : 'Recent Reports'}
+            </h2>
           </div>
           
           <div className="flex-1 overflow-y-auto custom-scrollbar bg-surface border border-border rounded-xl p-4">
             {isLoading && !reports.length ? (
               <SkeletonLoader variant="list" />
-            ) : reports.length === 0 ? (
+            ) : visibleReports.length === 0 ? (
               <EmptyState 
                 icon={MapPin} 
                 title="No reports found" 
-                description="Try adjusting your filters or be the first to report in this area." 
+                description={
+                  scopeFilter === 'mine'
+                    ? 'You have not submitted any reports matching this status yet.'
+                    : 'Try adjusting your filters or be the first to report in this area.'
+                }
               />
             ) : (
               <div className="space-y-4" role="list">
-                {reports.map((report, i) => (
+                {visibleReports.map((report, i) => (
                   <motion.div
                     key={report.id}
                     custom={i}
@@ -161,7 +305,8 @@ export const Dashboard = () => {
                   >
                     <ReportCard 
                       report={report} 
-                      onClick={handleReportClick} 
+                      onClick={handleReportClick}
+                      isOwnReport={Boolean(user?.id && report.reporterId === user.id)}
                     />
                   </motion.div>
                 ))}
@@ -172,57 +317,14 @@ export const Dashboard = () => {
       </div>
 
       {/* Detail Modal */}
-      <Modal
+      <ReportDetailModal
         isOpen={activeModal === 'reportDetails'}
+        report={selectedReport}
         onClose={handleModalClose}
-        title="Report Details"
-        size="lg"
-        footer={
-          <div className="flex justify-end space-x-3 w-full">
-            <Button variant="outline" onClick={handleModalClose}>Close</Button>
-          </div>
-        }
-      >
-        {selectedReport && (
-          <div className="space-y-6">
-            <div className="flex justify-between items-start">
-              <div>
-                <h3 className="text-xl font-bold text-text-primary mb-2">{selectedReport.title}</h3>
-                <div className="flex space-x-2">
-                  <Badge variant={selectedReport.severity}>{selectedReport.severity}</Badge>
-                  <Badge variant={selectedReport.status}>{selectedReport.status.replace('_', ' ')}</Badge>
-                </div>
-              </div>
-              <div className="text-right text-sm text-text-secondary">
-                <div>Reported by: <span className="font-medium text-text-primary">{selectedReport.reporter}</span></div>
-                <div>{formatDate(selectedReport.createdAt)}</div>
-              </div>
-            </div>
-            
-            <div className="w-full h-64 rounded-xl overflow-hidden bg-elevated border border-border">
-              <img src={selectedReport.image} alt={selectedReport.title} className="w-full h-full object-cover" />
-            </div>
-            
-            <div>
-              <h4 className="font-semibold text-text-primary mb-2">Description</h4>
-              <p className="text-text-secondary leading-relaxed bg-elevated/30 p-4 rounded-lg">
-                {selectedReport.description}
-              </p>
-            </div>
-            
-            <div className="grid grid-cols-2 gap-4">
-              <div className="bg-surface border border-border p-3 rounded-lg">
-                <span className="text-sm text-text-muted block">Location</span>
-                <span className="font-medium text-text-primary">{selectedReport.area ? `${selectedReport.area}, ` : ''}{selectedReport.city}, {selectedReport.state}</span>
-              </div>
-              <div className="bg-surface border border-border p-3 rounded-lg">
-                <span className="text-sm text-text-muted block">Coordinates</span>
-                <span className="font-medium text-text-primary">{selectedReport.lat.toFixed(4)}, {selectedReport.lng.toFixed(4)}</span>
-              </div>
-            </div>
-          </div>
-        )}
-      </Modal>
+        currentUser={user}
+        onVerify={handleVerifyResolution}
+        onReopen={handleReopenReport}
+      />
     </motion.div>
   );
 };

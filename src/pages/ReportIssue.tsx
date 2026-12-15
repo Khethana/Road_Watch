@@ -3,8 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
 import { Camera as CameraIcon, MapPin, AlertCircle } from 'lucide-react';
-import { Capacitor } from '@capacitor/core';
-import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
@@ -115,30 +113,6 @@ export const ReportIssue = () => {
         setImagePreview(reader.result as string);
       };
       reader.readAsDataURL(file);
-    }
-  };
-
-  const takeNativePicture = async () => {
-    try {
-      const image = await Camera.getPhoto({
-        quality: 60,
-        allowEditing: false,
-        resultType: CameraResultType.Base64,
-        source: CameraSource.Prompt,
-        width: 800
-      });
-      
-      const base64String = `data:image/jpeg;base64,${image.base64String}`;
-      setImagePreview(base64String);
-      
-      // Convert to File object to seamlessly integrate with our existing compression/upload flow
-      const res = await fetch(base64String);
-      const blob = await res.blob();
-      const file = new File([blob], "mobile_upload.jpg", { type: "image/jpeg" });
-      setValue('image', file, { shouldValidate: true });
-      
-    } catch (error) {
-      console.log('Camera error or user cancelled', error);
     }
   };
 
@@ -330,48 +304,25 @@ export const ReportIssue = () => {
               <h3 className="text-lg font-semibold text-text-primary border-b border-border pb-2">Photo Evidence</h3>
               
               <div className="flex items-center justify-center w-full">
-                {Capacitor.isNativePlatform() ? (
-                  <div 
-                    onClick={takeNativePicture}
-                    className={`flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-xl cursor-pointer hover:bg-elevated/50 transition-colors ${imagePreview ? 'border-primary' : 'border-border'}`}
-                  >
-                    {imagePreview ? (
-                      <div className="relative w-full h-full p-2">
-                        <img src={imagePreview} alt="Preview" className="w-full h-full object-contain rounded-lg" />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 flex items-center justify-center transition-opacity rounded-xl">
-                          <span className="text-white font-medium bg-black/50 px-3 py-1 rounded-lg backdrop-blur-sm">Click to retake</span>
-                        </div>
+                <label htmlFor="image-upload" className={`flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-xl cursor-pointer hover:bg-elevated/50 transition-colors ${imagePreview ? 'border-primary' : 'border-border'}`}>
+                  {imagePreview ? (
+                    <div className="relative w-full h-full p-2">
+                      <img src={imagePreview} alt="Preview" className="w-full h-full object-contain rounded-lg" />
+                      <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 flex items-center justify-center transition-opacity rounded-xl">
+                        <span className="text-white font-medium bg-black/50 px-3 py-1 rounded-lg backdrop-blur-sm">Click to change</span>
                       </div>
-                    ) : (
-                      <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                        <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-4 text-primary">
-                          <CameraIcon size={24} />
-                        </div>
-                        <p className="mb-2 text-sm text-text-secondary"><span className="font-semibold text-primary">Tap to take photo</span> or choose from gallery</p>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                      <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-4 text-primary">
+                        <CameraIcon size={24} />
                       </div>
-                    )}
-                  </div>
-                ) : (
-                  <label htmlFor="image-upload" className={`flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-xl cursor-pointer hover:bg-elevated/50 transition-colors ${imagePreview ? 'border-primary' : 'border-border'}`}>
-                    {imagePreview ? (
-                      <div className="relative w-full h-full p-2">
-                        <img src={imagePreview} alt="Preview" className="w-full h-full object-contain rounded-lg" />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 flex items-center justify-center transition-opacity rounded-xl">
-                          <span className="text-white font-medium bg-black/50 px-3 py-1 rounded-lg backdrop-blur-sm">Click to change</span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                        <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-4 text-primary">
-                          <CameraIcon size={24} />
-                        </div>
-                        <p className="mb-2 text-sm text-text-secondary"><span className="font-semibold text-primary">Click to upload</span> or drag and drop</p>
-                        <p className="text-xs text-text-muted">SVG, PNG, JPG or GIF (MAX. 800x400px)</p>
-                      </div>
-                    )}
-                    <input id="image-upload" type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
-                  </label>
-                )}
+                      <p className="mb-2 text-sm text-text-secondary"><span className="font-semibold text-primary">Click to upload</span> or drag and drop</p>
+                      <p className="text-xs text-text-muted">SVG, PNG, JPG or GIF (MAX. 800x400px)</p>
+                    </div>
+                  )}
+                  <input id="image-upload" type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
+                </label>
               </div>
             </div>
 

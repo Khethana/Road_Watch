@@ -1,7 +1,7 @@
 import React from 'react';
 
 export interface BadgeProps {
-  variant: 'critical' | 'moderate' | 'low' | 'pending' | 'in_progress' | 'resolved' | 'completed' | 'ongoing' | 'delayed';
+  variant: 'critical' | 'moderate' | 'low' | 'pending' | 'in_progress' | 'awaiting_approval' | 'resolved' | 'completed' | 'ongoing' | 'delayed';
   size?: 'sm' | 'md';
   children: React.ReactNode;
   className?: string;
@@ -13,6 +13,7 @@ const variants = {
   low: 'bg-success/10 text-success border-success/20',
   pending: 'bg-danger/10 text-danger border-danger/20',
   in_progress: 'bg-warning/10 text-warning border-warning/20',
+  awaiting_approval: 'bg-info/10 text-info border-info/20',
   resolved: 'bg-success/10 text-success border-success/20',
   completed: 'bg-success/10 text-success border-success/20',
   ongoing: 'bg-info/10 text-info border-info/20',
@@ -28,7 +29,7 @@ export const Badge = ({ variant, size = 'sm', children, className = '' }: BadgeP
   return (
     <span
       className={`inline-flex items-center font-medium border rounded-full ${variants[variant]} ${sizes[size]} ${className}`}
-      aria-label={`Status: ${variant.replace('_', ' ')}`}
+      aria-label={`Status: ${variant.replace(/_/g, ' ')}`}
     >
       {children}
     </span>

@@ -65,6 +65,8 @@ export const getStatusColor = (status: string): string => {
       return 'bg-danger/10 text-danger border-danger/20';
     case 'in_progress':
       return 'bg-warning/10 text-warning border-warning/20';
+    case 'awaiting_approval':
+      return 'bg-info/10 text-info border-info/20';
     case 'resolved':
       return 'bg-success/10 text-success border-success/20';
     case 'completed':

@@ -1,5 +1,5 @@
 import React from 'react';
-import { MapPin, Calendar, ThumbsUp, User } from 'lucide-react';
+import { MapPin, Calendar, ThumbsUp, User, ShieldCheck, Camera } from 'lucide-react';
 import { Report } from '../types';
 import Card from './ui/Card';
 import Badge from './ui/Badge';
@@ -10,9 +10,10 @@ interface ReportCardProps {
   report: Report;
   onClick?: (report: Report) => void;
   onUpvote?: (id: string) => void;
+  isOwnReport?: boolean;
 }
 
-export const ReportCard = React.memo(({ report, onClick, onUpvote }: ReportCardProps) => {
+export const ReportCard = React.memo(({ report, onClick, onUpvote, isOwnReport = false }: ReportCardProps) => {
   return (
     <Card 
       hoverable 
@@ -46,10 +47,22 @@ export const ReportCard = React.memo(({ report, onClick, onUpvote }: ReportCardP
             <span className="text-sm">No Photo</span>
           </div>
         )}
-        <div className="absolute top-3 left-3 flex space-x-2">
+        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
           <Badge variant={report.severity}>{report.severity}</Badge>
-          <Badge variant={report.status}>{report.status.replace('_', ' ')}</Badge>
+          <Badge variant={report.status}>{report.status.replace(/_/g, ' ')}</Badge>
+          {report.verifiedByReporter && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full bg-success text-white shadow-sm">
+              <ShieldCheck size={11} />
+              Verified
+            </span>
+          )}
         </div>
+        {report.resolutionImage && (
+          <div className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/70 text-white text-[11px] font-medium flex items-center gap-1 backdrop-blur-sm">
+            <Camera size={11} />
+            Repair Proof
+          </div>
+        )}
       </div>
       
       <Card.Body className="flex-1 flex flex-col">
@@ -75,11 +88,16 @@ export const ReportCard = React.memo(({ report, onClick, onUpvote }: ReportCardP
       </Card.Body>
       
       <Card.Footer className="flex justify-between items-center py-3 bg-surface">
-        <div className="flex items-center text-xs font-medium text-text-secondary">
-          <div className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center mr-2">
+        <div className="flex items-center text-xs font-medium text-text-secondary gap-1.5 min-w-0">
+          <div className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
             <User size={12} />
           </div>
           <span className="truncate max-w-[100px]">{report.reporter}</span>
+          {isOwnReport && (
+            <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-primary/10 text-primary shrink-0">
+              You
+            </span>
+          )}
         </div>
         
         <Button 

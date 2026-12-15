@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.roadwatch.nativeapp.data.model.Report
+import com.roadwatch.nativeapp.data.model.StatusHistoryEntry
 import com.roadwatch.nativeapp.data.repository.AuthRepository
 import com.roadwatch.nativeapp.data.repository.ReportRepository
 import com.roadwatch.nativeapp.utils.ImageUtils
@@ -85,7 +86,15 @@ class ReportViewModel @Inject constructor(
                 ward = user.ward,
                 date = isoDate.split("T")[0],
                 createdAt = isoDate,
-                updatedAt = isoDate
+                updatedAt = isoDate,
+                statusHistory = listOf(
+                    StatusHistoryEntry(
+                        status = "pending",
+                        changedAt = isoDate,
+                        changedBy = user.name,
+                        note = "Issue reported"
+                    )
+                )
             )
 
             // 4. Save to Firestore

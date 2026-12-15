@@ -1,6 +1,8 @@
 package com.roadwatch.nativeapp.ui.dashboard
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -63,8 +65,11 @@ fun FilterSheet(
                 style = MaterialTheme.typography.labelLarge,
                 color = RoadWatchTheme.colors.textPrimary
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Pending", "In Progress", "Resolved").forEach { status ->
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("Pending", "In Progress", "Awaiting Approval", "Resolved").forEach { status ->
                     FilterChip(
                         selected = state.statuses.contains(status),
                         onClick = {

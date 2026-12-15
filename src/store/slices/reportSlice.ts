@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
-import { Report, FilterState, ReportFormData } from '../../types';
+import { Report, FilterState, ReportFormData, ReportStatusUpdatePayload } from '../../types';
 import { reportService } from '../../services/reportService';
 
 interface ReportState {
@@ -20,9 +20,9 @@ const initialState: ReportState = {
 
 export const fetchReportsThunk = createAsyncThunk(
   'reports/fetchAll',
-  async ({ filters, page }: { filters?: Partial<FilterState>; page?: number }, { rejectWithValue }) => {
+  async ({ filters, page, limit }: { filters?: Partial<FilterState>; page?: number; limit?: number }, { rejectWithValue }) => {
     try {
-      return await reportService.getAll(filters, page);
+      return await reportService.getAll(filters, page, limit);
     } catch (error: unknown) {
       return rejectWithValue(error instanceof Error ? error.message : 'Failed to fetch reports');
     }
@@ -42,14 +42,46 @@ export const createReportThunk = createAsyncThunk(
 
 export const updateStatusThunk = createAsyncThunk(
   'reports/updateStatus',
-  async ({ id, status }: { id: string; status: Report['status'] }, { rejectWithValue }) => {
+  async (payload: ReportStatusUpdatePayload, { rejectWithValue }) => {
     try {
-      return await reportService.updateStatus(id, status);
+      return await reportService.updateStatus(payload);
     } catch (error: unknown) {
       return rejectWithValue(error instanceof Error ? error.message : 'Failed to update status');
     }
   }
 );
+
+export const verifyResolutionThunk = createAsyncThunk(
+  'reports/verifyResolution',
+  async ({ id, verifiedBy }: { id: string; verifiedBy: string }, { rejectWithValue }) => {
+    try {
+      return await reportService.verifyResolution(id, verifiedBy);
+    } catch (error: unknown) {
+      return rejectWithValue(error instanceof Error ? error.message : 'Failed to verify resolution');
+    }
+  }
+);
+
+export const reopenReportThunk = createAsyncThunk(
+  'reports/reopenReport',
+  async ({ id, reason, reopenedBy }: { id: string; reason: string; reopenedBy: string }, { rejectWithValue }) => {
+    try {
+      return await reportService.reopenReport(id, reason, reopenedBy);
+    } catch (error: unknown) {
+      return rejectWithValue(error instanceof Error ? error.message : 'Failed to reopen report');
+    }
+  }
+);
+
+const applyUpdatedReport = (state: ReportState, updated: Report) => {
+  const index = state.reports.findIndex(r => r.id === updated.id);
+  if (index !== -1) {
+    state.reports[index] = updated;
+  }
+  if (state.selectedReport?.id === updated.id) {
+    state.selectedReport = updated;
+  }
+};
 
 const reportSlice = createSlice({
   name: 'reports',
@@ -86,13 +118,13 @@ const reportSlice = createSlice({
         state.pagination.total += 1;
       })
       .addCase(updateStatusThunk.fulfilled, (state, action) => {
-        const index = state.reports.findIndex(r => r.id === action.payload.id);
-        if (index !== -1) {
-          state.reports[index] = action.payload;
-        }
-        if (state.selectedReport?.id === action.payload.id) {
-          state.selectedReport = action.payload;
-        }
+        applyUpdatedReport(state, action.payload);
+      })
+      .addCase(verifyResolutionThunk.fulfilled, (state, action) => {
+        applyUpdatedReport(state, action.payload);
+      })
+      .addCase(reopenReportThunk.fulfilled, (state, action) => {
+        applyUpdatedReport(state, action.payload);
       });
   },
 });
